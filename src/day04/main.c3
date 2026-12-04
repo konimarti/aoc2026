@@ -25,31 +25,25 @@ fn String[] lines() => input().tsplit("\n", skip_empty: true);
 fn long find_repeat(String barcode)
 {
 	bool found;
-	long n = barcode.len;
-	char[] rep = mem::temp_array(char, n);
-
-	for (int r = 1; r < n; r++)
+	char[] rep = mem::temp_array(char, barcode.len);
+	for (int r = 1; r < barcode.len; r++)
 	{
-		rep[..] = '\0';
+		rep[:r] = barcode[:r];
 		found = true;
 		foreach (i, code : barcode)
 		{
 			if (code == '?') continue;
 
 			sz pos = i % r;
-
-			if (rep[pos] == '\0')
-			{
-				rep[pos] = code;
-			}
-			else if (rep[pos] != code)
+			if (rep[pos] != '?' && rep[pos] != code)
 			{
 				found = false;
 			}
+			rep[pos] = code;
 		}
 		if (found) return r;
 	}
-	return n;
+	return barcode.len;
 }
 
 fn long solve()
