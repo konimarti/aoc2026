@@ -50,9 +50,9 @@ fn void State.press(&self, String button)
 	}
 	else if (button.contains("->"))
 	{
-		String[] nums = button.tsplit("->");
-		String rep = string::tformat("%s", self.num);
-		self.num = rep.treplace(nums[0], nums[1]).to_int()!!;
+		String[] conv = button.tsplit("->");
+		String s = string::tformat("%s", self.num);
+		self.num = s.treplace(conv[0], conv[1]).to_int()!!;
 	}
 	else
 	{
@@ -67,19 +67,14 @@ fn long solve(bool part2 = false)
 	String[] buttons = lines()[0].tsplit(" ");
 	foreach (&button : buttons) *button = button.trim("[]");
 
-	HashMap{int, int} collector;
-	collector.tinit();
-
 	HashMap{int, bool} seen;
 	seen.tinit();
 
 	List{State} q;
 	q.tinit();
 	q.push({0, 0});
-	while (try s = q.pop())
+	while (try s = q.pop_first())
 	{
-		collector[s.num]++;
-		if (!part2 && s.n >= 3) continue;
 		foreach (i, button : buttons)
 		{
 			State next = s;
@@ -89,12 +84,12 @@ fn long solve(bool part2 = false)
 				if (next.num > 9999) continue;
 				if (try found = seen[next.num] && found) continue;
 			}
-			q.push(next);
+			if (part2 || next.n < 3) q.push(next);
 			seen[next.num] = true;
 		}
 	}
 
-	collector.@each(; int k, int v) { if (v > 0) sum += k; };
+	seen.@each(; k, v) { if (v) sum += k; };
 	return sum;
 }
 
