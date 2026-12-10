@@ -2,8 +2,9 @@ module app;
 
 import std::io;
 import std::time;
+import std::math;
 import std::collections::list;
-import std::collections::map;
+import std::collections::set;
 
 fn void main() => @pool()
 {
@@ -24,7 +25,7 @@ fn String input()
 fn String[] lines() => input().tsplit("\n", skip_empty: false);
 
 alias Vec = int[<2>];
-alias Queue = List{Vec};
+alias Queue = List{State};
 alias Map = String[];
 alias Maps = List{Map};
 
@@ -40,37 +41,91 @@ fn char? Map.get(&self, Vec p)
 	return self.[p.x][p.y];
 }
 
+struct State
+{
+	Vec[] robots;
+	long dist;
+}
+
+fn String key(Vec[] robots) => (String)((char*)robots.ptr)[:robots.len * Vec::size];
+
 fn usz idx(usz width, Vec p) => (usz)p.x * width + (usz)p.y;
 
-fn long bfs_distance(Map m, Vec start)
+// distance from every cell to the nearest shelter
+fn int[] shelter_distances(Map m)
 {
-	usz width = m.len > 0 ? m.[0].len : 0;
-	sz cells = (sz)(m.len * width);
-	bool[] seen = mem::temp_array(bool, cells);
-	long[] dist = mem::temp_array(long, cells);
+	usz width = m[0].len;
+	int[] dist = mem::temp_array(int, (sz)(m.len * width));
 	foreach (&d : dist) *d = -1;
 
-	Queue q; q.tinit();
-	seen[idx(width, start)] = true;
-	dist[idx(width, start)] = 0;
-	q.push(start);
-
+	List{Vec} q; q.tinit();
+	foreach (int x, row : m)
+	{
+		foreach (int y, c : row)
+		{
+			if (c != 'S') continue;
+			dist[idx(width, {x, y})] = 0;
+			q.push({x, y});
+		}
+	}
 	while (try p = q.pop_first())
 	{
-		long d = dist[idx(width, p)];
 		foreach (dir : DIRS4)
 		{
 			Vec n = p + dir;
-			if (try c = m.get(n) && c != '#' && !seen[idx(width, n)])
+			if (try c = m.get(n) && c != '#' && dist[idx(width, n)] < 0)
 			{
-				seen[idx(width, n)] = true;
-				dist[idx(width, n)] = d + 1;
-				if (c == 'S') return d + 1;
+				dist[idx(width, n)] = dist[idx(width, p)] + 1;
 				q.push(n);
 			}
 		}
 	}
-	unreachable();
+	return dist;
+}
+
+// robot farthest from a shelter.
+fn long estimate(int[] dist, usz width, Vec[] robots)
+{
+	long h;
+	foreach (p : robots) h = math::max(h, (long)dist[idx(width, p)]);
+	return h;
+}
+
+fn long bfs_distance(Map m, Vec[] start)
+{
+	usz width = m[0].len;
+	int[] dist = shelter_distances(m);
+	HashSet{String} done; done.tinit();
+
+	List{Queue} open; open.tinit();
+	long first = estimate(dist, width, start);
+	while (open.len() <= first) open.push({});
+	open.get_ref(first).push({ start, 0 });
+
+	for (long f = first; f < open.len(); f++)
+	{
+		while (try s = open.get_ref(f).pop())
+		{
+			if (!done.add(key(s.robots))) continue;
+			if (estimate(dist, width, s.robots) == 0) return s.dist;
+
+			foreach (dir : DIRS4)
+			{
+				Vec[] next = mem::temp_array(Vec, s.robots.len);
+				next[..] = s.robots[..];
+				foreach (&r : next)
+				{
+					if (try c = m.get(*r + dir) && c != '#') *r += dir;
+				}
+				if (done.contains(key(next))) continue;
+				long g = s.dist + 1;
+				long nf = g + estimate(dist, width, next);
+				while (open.len() <= nf) open.push({});
+				open.get_ref(nf).push({ next, g });
+			}
+		}
+	}
+	return -1;
 }
 
 fn Maps load_maps()
@@ -95,7 +150,7 @@ fn long solve()
 			foreach (int y, c : row)
 			{
 				if (c != '@') continue;
-				sum += bfs_distance(map, {x, y});
+				sum += bfs_distance(map, {{x, y}});
 			}
 		}
 		term *= sum;
@@ -103,5 +158,23 @@ fn long solve()
 	return term;
 }
 
+fn long solve2()
+{
+	long term = 1;
+	foreach (map : load_maps())
+	{
+		List{Vec} robots; robots.tinit();
+		foreach (int x, row : map)
+		{
+			foreach (int y, c : row)
+			{
+				if (c == '@') robots.push({x, y});
+			}
+		}
+		term *= bfs_distance(map, robots.array_view());
+	}
+	return term;
+}
+
 fn long part1() => solve();
-fn long part2() => 0;
+fn long part2() => solve2();
